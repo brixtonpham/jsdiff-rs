@@ -1,0 +1,33 @@
+[package]
+name = "jsdiff-rs"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT"
+description = "Fast, linear-memory Rust drop-in replacement for kpdecker/jsdiff backed by NAPI-RS"
+readme = "README.md"
+repository = "https://github.com/brixtonpham/jsdiff-rs"
+keywords = ["diff", "jsdiff", "myers", "patch", "napi-rs"]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = ["napi-bindings"]
+napi-bindings = ["dep:napi", "dep:napi-derive", "dep:napi-build"]
+
+[dependencies]
+napi = { version = "3", optional = true, features = ["napi8", "serde-json"] }
+napi-derive = { version = "3", optional = true }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+similar = "2"
+
+[build-dependencies]
+napi-build = { version = "2", optional = true }
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+opt-level = 3
+strip = "symbols"
