@@ -37,6 +37,36 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: npm install
       - run: npx napi build --platform --release --target ${{ matrix.target }} --js native.js --dts native.d.ts
+      - run: npm run test:exports
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bindings-${{ matrix.target }}
+          path: |
+            *.node
+            native.js
+            native.d.ts
+
+  build-musl:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: x86_64-unknown-linux-musl
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+    runs-on: ${{ matrix.os }}
+    container:
+      image: rust:1-alpine
+    env:
+      CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER: cc
+    steps:
+      - name: Install Alpine build tools and Node.js
+        run: apk add --no-cache nodejs npm musl-dev git
+      - uses: actions/checkout@v4
+      - run: npm install
+      - run: npx napi build --platform --release --target ${{ matrix.target }} --js native.js --dts native.d.ts
+      - run: npm run test:exports
       - uses: actions/upload-artifact@v4
         with:
           name: bindings-${{ matrix.target }}
@@ -49,7 +79,7 @@ jobs:
     name: Publish to npm
     runs-on: ubuntu-24.04
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build]
+    needs: [build, build-musl]
     environment: npm
     permissions:
       id-token: write
@@ -74,7 +104,7 @@ jobs:
           npx napi create-npm-dirs
           npx napi artifacts --output-dir artifacts
           npx napi pre-publish -t npm --skip-optional-publish
-          node -e 'const p = require("./package.json"); const deps = Object.keys(p.optionalDependencies || {}); if (deps.length < 5) { throw new Error("Missing optionalDependencies: " + deps.join(",")); } console.log("Verified optionalDependencies:", deps.join(", "));'
+          node -e 'const p = require("./package.json"); const deps = Object.keys(p.optionalDependencies || {}); if (deps.length < 7 || !deps.includes("jsdiff-rs-linux-x64-musl") || !deps.includes("jsdiff-rs-linux-arm64-musl")) { throw new Error("Missing optionalDependencies: " + deps.join(",")); } console.log("Verified optionalDependencies:", deps.join(", "));'
       - name: Publish platform packages and root package with provenance
         env:
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
