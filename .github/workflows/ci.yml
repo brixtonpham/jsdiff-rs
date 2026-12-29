@@ -50,17 +50,21 @@ jobs:
           - os: ubuntu-24.04-arm
             target: aarch64-unknown-linux-musl
     runs-on: ${{ matrix.os }}
-    container:
-      image: rust:1-alpine
-    env:
-      CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER: cc
     steps:
-      - name: Install Alpine build tools and Node.js
-        run: apk add --no-cache nodejs npm musl-dev git
       - uses: actions/checkout@v4
-      - run: npm install
-      - run: npx napi build --platform --release --target ${{ matrix.target }} --js native.js --dts native.d.ts
-      - run: npm test && npm run test:exports
+      - name: Build and test in rust:1-alpine (${{ matrix.target }})
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/work" \
+            -w /work \
+            -e CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=cc \
+            rust:1-alpine sh -exc '
+              apk add --no-cache nodejs npm musl-dev
+              npm install
+              npx napi build --platform --release --target ${{ matrix.target }} --js native.js --dts native.d.ts
+              npm test
+              npm run test:exports
+            '
 
   guard:
     runs-on: ubuntu-latest
